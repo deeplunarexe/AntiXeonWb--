@@ -51,6 +51,84 @@
     }
   }
 
+  let cachedOpenRouterFreeModels = null;
+
+  /**
+   * Dynamically fetches live :free models from OpenRouter API (cached 6h).
+   * When requireVision=true, filters strictly to Vision-Language (VL) models accepting images + outputting text.
+   */
+  async function getOpenRouterFreeModels(requireVision = false) {
+    const cacheKey = requireVision ? 'orFreeVlModels' : 'orFreeTextModels';
+    const tsKey = 'orFreeModelsTs';
+
+    if (cachedOpenRouterFreeModels && cachedOpenRouterFreeModels[cacheKey]?.length) {
+      return cachedOpenRouterFreeModels[cacheKey];
+    }
+
+    try {
+      const stored = await chrome.storage.local.get(['orFreeVlModels', 'orFreeTextModels', tsKey]);
+      if (stored[tsKey] && Date.now() - stored[tsKey] < 6 * 3600 * 1000 && stored[cacheKey]?.length) {
+        cachedOpenRouterFreeModels = {
+          orFreeVlModels: stored.orFreeVlModels || ['openrouter/free'],
+          orFreeTextModels: stored.orFreeTextModels || ['openrouter/free']
+        };
+        return cachedOpenRouterFreeModels[cacheKey];
+      }
+
+      const res = await fetch('https://openrouter.ai/api/v1/models');
+      if (res.ok) {
+        const json = await res.json();
+        const all = Array.isArray(json?.data) ? json.data : [];
+
+        const scoreModel = (m) => {
+          const id = (m.id || '').toLowerCase();
+          let s = 0;
+          if (id.includes('qwen')) s += 40;
+          if (id.includes('gemma')) s += 35;
+          if (id.includes('nemotron')) s += 30;
+          if (id.includes('llama')) s += 25;
+          if (id.includes('mistral')) s += 20;
+          if (id.includes('vl')) s += 15;
+          if (id.includes('reasoning')) s -= 5; // slightly slower for quick checks
+          return s + Math.min(10, Math.floor((m.context_length || 0) / 100000));
+        };
+
+        const freeText = all.filter((m) => {
+          const id = String(m.id || '');
+          const outMods = m.architecture?.output_modalities || ['text'];
+          return id.endsWith(':free') && outMods.includes('text') && !/lyria|whisper|tts/i.test(id);
+        });
+
+        const freeVl = freeText
+          .filter((m) => (m.architecture?.input_modalities || []).includes('image'))
+          .sort((a, b) => scoreModel(b) - scoreModel(a))
+          .map((m) => m.id)
+          .slice(0, 6);
+
+        const freeGeneral = freeText
+          .sort((a, b) => scoreModel(b) - scoreModel(a))
+          .map((m) => m.id)
+          .slice(0, 6);
+
+        if (!freeVl.includes('openrouter/free')) freeVl.push('openrouter/free');
+        if (!freeGeneral.includes('openrouter/free')) freeGeneral.push('openrouter/free');
+
+        cachedOpenRouterFreeModels = {
+          orFreeVlModels: freeVl,
+          orFreeTextModels: freeGeneral
+        };
+        chrome.storage.local.set({
+          orFreeVlModels: freeVl,
+          orFreeTextModels: freeGeneral,
+          [tsKey]: Date.now()
+        });
+        return cachedOpenRouterFreeModels[cacheKey];
+      }
+    } catch (_) {}
+
+    return ['openrouter/free'];
+  }
+
   async function callOpenAICompatProvider(provider, apiKey, promptText) {
     const isGroq = provider === 'groq';
     const endpoint = isGroq
@@ -58,7 +136,7 @@
       : 'https://openrouter.ai/api/v1/chat/completions';
     const models = isGroq
       ? ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
-      : ['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free'];
+      : await getOpenRouterFreeModels(false);
 
     const headers = {
       'Content-Type': 'application/json',
@@ -148,18 +226,15 @@
       `Статусы: "1"=Скам/демпинг, "2"=Норм, "3"=Оверпрайс, "4"=Старьё.\n` +
       `Верни ТОЛЬКО JSON: {"status":"2","reason":"кратко на русском"}`;
 
-    // For OpenRouter single/selected queries with image: use multimodal qwen/qwen3.8-27b (8k TPM -> ideal for single checks!)
+    // For OpenRouter single/selected queries with image: dynamically route through live :free VL models!
     if (provider === 'openrouter' && base64Image) {
-      const visionModels = ['qwen/qwen3.8-27b:free', 'qwen/qwen3.8-27b', 'openrouter/free'];
+      const visionModels = await getOpenRouterFreeModels(true);
       for (const model of visionModels) {
         try {
-          const isVision = model.includes('qwen3.8');
-          const userContent = isVision
-            ? [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
-              ]
-            : prompt;
+          const userContent = [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
+          ];
 
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',

@@ -153,8 +153,25 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    showStatus('Проверка ключа OpenRouter...', 'info');
-    const models = ['qwen/qwen3.8-27b:free', 'openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free'];
+    showStatus('Поиск актуальной бесплатной VL-модели OpenRouter...', 'info');
+    let models = ['openrouter/free'];
+    try {
+      const mRes = await fetch('https://openrouter.ai/api/v1/models');
+      if (mRes.ok) {
+        const mJson = await mRes.json();
+        const liveVl = (mJson?.data || [])
+          .filter(
+            (m) =>
+              String(m.id || '').endsWith(':free') &&
+              (m.architecture?.input_modalities || []).includes('image') &&
+              (m.architecture?.output_modalities || ['text']).includes('text')
+          )
+          .map((m) => m.id)
+          .slice(0, 5);
+        if (liveVl.length) models = [...liveVl, 'openrouter/free'];
+      }
+    } catch (_) {}
+
     let ok = false;
     let lastErr = '';
 
