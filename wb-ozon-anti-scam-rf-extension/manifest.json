@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "AntiXeonWb RU (Без VPN)",
+  "version": "2.0.0",
+  "description": "РФ-версия без VPN: локальный MicroCrossTransformer (20K) + ONNX OCR + OpenRouter (бесплатные модели и Qwen3.8-27B Vision) для Wildberries, Ozon и Яндекс Маркета.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "offscreen"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "host_permissions": [
+    "*://*.wildberries.ru/*",
+    "*://*.wildberries.kz/*",
+    "*://*.wildberries.by/*",
+    "*://*.wildberries.uz/*",
+    "*://*.wildberries.am/*",
+    "*://*.wildberries.kg/*",
+    "https://card.wb.ru/*",
+    "*://*.wbbasket.ru/*",
+    "*://*.wbstatic.net/*",
+    "*://*.ozon.ru/*",
+    "*://*.ozon.kz/*",
+    "*://*.ozon.by/*",
+    "*://*.ozon.am/*",
+    "*://*.ozone.ru/*",
+    "*://*.market.yandex.ru/*",
+    "*://*.market.yandex.by/*",
+    "*://*.market.yandex.kz/*",
+    "*://*.yandex.ru/*",
+    "*://*.yandex.kz/*",
+    "*://*.yandex.by/*",
+    "https://openrouter.ai/*",
+    "https://open.er-api.com/*",
+    "https://huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://html.duckduckgo.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.wildberries.ru/*",
+        "*://*.wildberries.kz/*",
+        "*://*.wildberries.by/*",
+        "*://*.wildberries.uz/*",
+        "*://*.wildberries.am/*",
+        "*://*.wildberries.kg/*",
+        "*://*.ozon.ru/*",
+        "*://*.ozon.kz/*",
+        "*://*.ozon.by/*",
+        "*://*.ozon.am/*",
+        "*://*.market.yandex.ru/*",
+        "*://*.market.yandex.by/*",
+        "*://*.market.yandex.kz/*",
+        "*://*.yandex.ru/market/*",
+        "*://*.yandex.kz/market/*",
+        "*://*.yandex.by/market/*"
+      ],
+      "js": ["local-analyzer.js", "content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_end"
+    }
+  ]
+}
