@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AntiXeonWb RU (Без VPN)",
+  "name": "AntiXeonWb RU",
   "version": "2.0.0",
-  "description": "РФ-версия без VPN: локальный MicroCrossTransformer (20K) + ONNX OCR + OpenRouter (бесплатные модели и Qwen3.8-27B Vision) для Wildberries, Ozon и Яндекс Маркета.",
+  "description": "Локальный MicroCrossTransformer (20K) + ONNX OCR + OpenRouter для защиты от скама и устаревшего железа на Wildberries, Ozon и Яндекс Маркете.",
   "permissions": [
     "storage",
     "activeTab",

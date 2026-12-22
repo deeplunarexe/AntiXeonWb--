@@ -193,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const data = await res.json();
         if (res.ok && data?.choices?.[0]?.message?.content) {
-          showStatus(`OpenRouter работает без VPN! ✅ (${model})`, 'success');
+          showStatus(`OpenRouter работает! ✅ (${model})`, 'success');
           ok = true;
           break;
         }
